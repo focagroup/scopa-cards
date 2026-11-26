@@ -170,9 +170,41 @@ function rerender() {
   if (!s) return;
   if (s.phase === 'lobby') { renderLobby(true); return; }
   computeView(s);
+  const before = $('#app').dataset.view === 'game' ? tableLayout() : null;
   buildGame(s);
+  if (before) glideTable(before);
   if (s.phase !== 'playing') showResult(s); else closeResult();
   if (st.popup) openPopup(st.popup);
+}
+
+/** Where every table card (and the put-down outline, key "slot") currently is. */
+function tableLayout() {
+  const o = {};
+  $$('#table .card').forEach(el => { o[el.dataset.id || 'slot'] = el.getBoundingClientRect(); });
+  return o;
+}
+
+/**
+ * After a local re-render (selecting a card), let the table cards glide from where they were to
+ * where they are now — e.g. when they move together to make room for the put-down outline — and
+ * fade the outline in. Uses the `translate`/`scale` properties so the cards' own transforms
+ * (the lifted target cards) still apply.
+ */
+function glideTable(before) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  $$('#table .card').forEach(el => {
+    const old = before[el.dataset.id || 'slot'];
+    if (!old) {
+      if (!el.dataset.id) el.animate([{opacity: 0, scale: .85}, {opacity: 1, scale: 1}], {duration: 260, easing: 'ease-out'});
+      return;
+    }
+    const now = el.getBoundingClientRect();
+    const dx = old.left - now.left, dy = old.top - now.top, sc = old.width / now.width;
+    if (Math.abs(dx) + Math.abs(dy) < 1 && Math.abs(sc - 1) < 0.01) return;
+    el.style.transformOrigin = '0 0';
+    el.animate([{translate: `${dx}px ${dy}px`, scale: `${sc}`}, {translate: '0 0', scale: '1'}],
+      {duration: 280, easing: 'cubic-bezier(.3,.7,.3,1)'});
+  });
 }
 
 function seatName(i) {
@@ -407,6 +439,10 @@ async function copyText(text) {
   }
   toast(ok ? t('copied') : text);
 }
+/** Dashed outline at the spot where the selected hand card will land when it is put down. */
+function slotEl(id) {
+  return `<div class="card slot on" title="${esc(t('toTable'))}" aria-label="${esc(cardName(id) + ' ' + t('toTable'))}">${cardImg(id)}</div>`;
+}
 function backEl() { return `<div class="card back">${cardImg(-1)}</div>`; }
 function mini(id) { return `<span class="card mini">${cardImg(id)}</span>`; }
 
@@ -495,6 +531,8 @@ function buildGame(s) {
   const selOpts = st.sel ? (opts[st.sel.card] || []) : [];
   const targets = new Set([].concat(...selOpts));
   const tcards = g.table.map(c => cardEl(c, st.sel ? (targets.has(c) ? 'target' : 'dim') : ''));
+  // A card that takes nothing goes to the end of the table: show a dashed outline there.
+  if (myTurn && st.sel && !selOpts.length) tcards.push(slotEl(st.sel.card));
   // Up to 4 cards in one row; more are split into two rows (2+3, 3+3, 3+4, ...), shrinking to fit.
   const split = tcards.length <= 4 ? tcards.length : Math.floor(tcards.length / 2);
   const rowsHTML = [tcards.slice(0, split), tcards.slice(split)].filter(r => r.length)
@@ -551,7 +589,9 @@ function buildGame(s) {
   bindPileHold();
   if (myTurn) {
     $$('#hand .card').forEach(el => el.onclick = () => onCardTap(+el.dataset.id));
-    $$('#table .card').forEach(el => el.onclick = () => onTableTap(+el.dataset.id));
+    $$('#table .card[data-id]').forEach(el => el.onclick = () => onTableTap(+el.dataset.id));
+    const slot = $('#table .slot');
+    if (slot) slot.onclick = () => { if (!st.busy && !st.animating && st.sel) playCard(st.sel.card, []); };
     $$('.choices button').forEach(b => b.onclick = () => playCard(st.sel.card, selOpts[+b.dataset.opt]));
   }
   const rv = $('#reveal');
@@ -754,7 +794,7 @@ async function animateMove(mv, before, s) {
 /** Cards that the current deal brings in, in dealing order. */
 function dealEls(newRound) {
   const groups = [];
-  if (newRound) groups.push($$('#table .card'));
+  if (newRound) groups.push($$('#table .card[data-id]'));
   const hands = [$$('#hand .card')].concat($$('.opp .backs').map(b => $$('.card', b)));
   for (let k = 0; k < 3; k++) for (const h of hands) if (h[k]) groups.push([h[k]]);
   return [].concat(...groups);

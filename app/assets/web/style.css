@@ -149,6 +149,11 @@ input[type=text] { min-width: 0; flex: 1 1 110px; }
 #table .card { --w: var(--tw); transition: box-shadow .2s, transform .2s; }
 #table .card.target { box-shadow: 0 0 0 3px var(--gold), 0 0 16px var(--gold); transform: translateY(-4px); }
 #table .card.dim { opacity: .55; }
+/* where the selected hand card will be put down */
+#table .card.slot { box-shadow: none; border: 2px dashed var(--gold); background: rgba(227,178,60,.08); box-sizing: border-box;
+  animation: slotPulse 1.4s ease-in-out infinite; }
+#table .card.slot img { opacity: .35; }
+@keyframes slotPulse { 50% { border-color: rgba(227,178,60,.4); } }
 .deck { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); text-align: center; font-size: 11px; color: var(--muted); }
 .deck .card { --w: calc(var(--table-w) * .8); box-shadow: 1px 1px 0 #3a0d0d, 2px 2px 0 #2a0808, 3px 3px 4px rgba(0,0,0,.5); }
 .deck.empty .card { opacity: 0; }
