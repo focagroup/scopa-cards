@@ -582,8 +582,9 @@ function buildGame(s) {
       <div class="deck ${g.deck ? '' : 'empty'}">${backEl()}<div>${g.deck}</div></div>
       <div id="table" style="--k:${perRow}">${rowsHTML}</div>
     </div>
-    <div class="status">${status}</div>${choices}
+    <div class="status"><div>${status}</div></div>${choices}
     ${meBox}`);
+  fitStatus();
 
   $('#menuBtn').onclick = () => openPopup('menu');
   bindPileHold();
@@ -602,6 +603,14 @@ function buildGame(s) {
       [{transform: 'rotateY(90deg)', opacity: .3}, {transform: 'none', opacity: 1}],
       {duration: 260, delay: i * 70, easing: 'ease-out', fill: 'backwards'}));
   };
+}
+
+/** Shrink the hint text a little if it would wrap, so the line keeps its height and the table stays put. */
+function fitStatus() {
+  const box = $('#app > .status'), line = box && box.firstElementChild;
+  if (!line) return;
+  const max = parseFloat(getComputedStyle(box).minHeight);
+  for (let fs = 13; line.offsetHeight > max && fs >= 10; fs--) line.style.fontSize = fs + 'px';
 }
 
 function onCardTap(c) {
